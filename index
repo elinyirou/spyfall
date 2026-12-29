@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Spyfall 劇本殺版｜多人連線</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #121216;
+      --card: #1d1e26;
+      --card-light: #272935;
+      --accent: #e0b05c;
+      --accent-hover: #f0c26e;
+      --danger: #d9534f;
+      --text: #f3f1ea;
+      --muted: #9a9aa6;
+      --border: #323442;
+      --ok: #4caf7d;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .header {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: 2px;
+      color: var(--accent);
+    }
+    .header p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+
+    .hidden { display: none !important; }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-light);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: #161616; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--card-light); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-small { padding: 8px 12px; font-size: 0.88rem; }
+
+    .row {
+      display: flex;
+      gap: 10px;
+    }
+    .row > * { flex: 1; }
+
+    .room-badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-light);
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .room-code {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: 4px;
+      color: var(--accent);
+    }
+
+    .player-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .player-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-light);
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 0.95rem;
+    }
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(224, 176, 92, 0.2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .timer-box {
+      text-align: center;
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--accent);
+      padding: 8px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-box.urgent { color: var(--danger); }
+
+    .role-card {
+      background: linear-gradient(145deg, #252734, #191a22);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 22px 16px;
+      text-align: center;
+      margin: 10px 0;
+    }
+    .role-card.spy {
+      border-color: var(--danger);
+      background: linear-gradient(145deg, #351d20, #1e1518);
+    }
+    .role-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+    .role-location {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 6px 0 14px;
+    }
+    .role-card.spy .role-location {
+      color: #ff6b66;
+    }
+    .role-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .loc-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .loc-chip {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .loc-chip.crossed {
+      text-decoration: line-through;
+      opacity: 0.38;
+      background: #171820;
+    }
+    .loc-chip.answer {
+      border-color: var(--ok);
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .status-msg {
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 20px;
+    }
+    .status-msg.err { color: #ff7b76; }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    .reveal-box {
+      background: var(--card-light);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .reveal-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.92rem;
+    }
+    .reveal-row:last-child { border-bottom: none; }
+    .spy-text { color: #ff6b66; font-weight: 700; }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>SPYFALL 劇本殺版</h1>
+      <p>多人連線模式｜30 個精選地點</p>
+    </div>
+
+    <!-- 畫面 1：首頁（建立 / 加入房間） -->
+    <div id="view-home" class="panel">
+      <label for="inp-name">你的暱稱</label>
+      <input id="inp-name" type="text" maxlength="10" placeholder="例如：小陳、阿明">
+
+      <button id="btn-create" class="btn btn-primary">建立新房間（當房主）</button>
+
+      <div class="divider"></div>
+
+      <label for="inp-code">或輸入 4 碼房號加入</label>
+      <input id="inp-code" type="text" maxlength="4" placeholder="例如：A3K9" style="text-transform: uppercase; letter-spacing: 3px; text-align: center; font-weight: 700;">
+      <button id="btn-join" class="btn btn-secondary">加入房間</button>
+
+      <div id="home-status" class="status-msg"></div>
+    </div>
+
+    <!-- 畫面 2：大廳（等待玩家） -->
+    <div id="view-lobby" class="panel hidden">
+      <div class="room-badge">
+        <div>
+          <div style="font-size:0.75rem;color:var(--muted);">房間代碼</div>
+          <div id="lobby-code" class="room-code">----</div>
+        </div>
+        <button id="btn-copy-link" class="btn btn-secondary btn-small" style="width:auto;">複製房號</button>
+      </div>
+
+      <div style="font-size:0.88rem;color:var(--muted);">
+        目前玩家（<span id="player-count">0</span> 人）：
+      </div>
+      <div id="player-list" class="player-list"></div>
+
+      <!-- 房主設定 -->
+      <div id="host-controls" class="hidden">
+        <div class="divider"></div>
+        <div class="row">
+          <div>
+            <label for="sel-time">遊戲時間</label>
+            <select id="sel-time">
+              <option value="300">5 分鐘</option>
+              <option value="420">7 分鐘</option>
+              <option value="480" selected>8 分鐘</option>
+              <option value="600">10 分鐘</option>
+            </select>
+          </div>
+          <div>
+            <label for="sel-spies">間諜人數</label>
+            <select id="sel-spies">
+              <option value="1" selected>1 位間諜</option>
+              <option value="2">2 位間諜</option>
+            </select>
+          </div>
+        </div>
+        <button id="btn-start" class="btn btn-primary">開始發牌</button>
+      </div>
+
+      <div id="guest-wait" class="hint hidden">等待房主開始遊戲…</div>
+      <div id="lobby-status" class="status-msg"></div>
+    </div>
+
+    <!-- 畫面 3：遊戲中 -->
+    <div id="view-game" class="panel hidden">
+      <div id="timer" class="timer-box">08:00</div>
+
+      <div style="text-align:center;margin-bottom:8px;">
+        <button id="btn-toggle-role" class="btn btn-secondary btn-small" style="width:auto;">隱藏／顯示我的身份</button>
+      </div>
+
+      <div id="role-card" class="role-card">
+        <div id="role-label-top" class="role-label">你的地點</div>
+        <div id="role-location" class="role-location">載入中</div>
+        <div id="role-name" class="role-name">載入中</div>
+      </div>
+
+      <!-- 房主控場按鈕 -->
+      <div id="game-host-controls" class="hidden" style="margin-top:12px;">
+        <div class="row">
+          <button id="btn-pause" class="btn btn-secondary btn-small">暫停計時</button>
+          <button id="btn-reveal" class="btn btn-danger btn-small">結束並公開真相</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:0.88rem;color:var(--muted);">地點總覽（點擊可劃掉筆記）</span>
+        <button id="btn-clear-notes" class="btn btn-secondary btn-small" style="width:auto;padding:4px 10px;font-size:0.75rem;">清除劃記</button>
+      </div>
+      <div id="loc-grid" class="loc-grid"></div>
+    </div>
+
+    <!-- 畫面 4：結算公開 -->
+    <div id="view-result" class="panel hidden">
+      <div style="text-align:center;">
+        <div class="role-label">本局真正地點</div>
+        <div id="res-location" class="role-location" style="margin-bottom:6px;">---</div>
+      </div>
+
+      <div id="reveal-list" class="reveal-box"></div>
+
+      <div id="result-host-controls" class="hidden" style="margin-top:14px;">
+        <button id="btn-next-round" class="btn btn-primary">再來一局（回大廳）</button>
+      </div>
+      <div id="result-guest-wait" class="hint hidden">等待房主開啟下一局…</div>
+    </div>
+  </div>
+
+  <script>
+    // ===== 30 個劇本殺擴充地點與身份（依邏輯排序） =====
+    const LOCATIONS = [
+      // 左欄（古風／民初／極地）
+      { name: "皇宮", roles: ["皇帝", "首輔", "掌印太監", "欽天監監正", "戶部尚書", "錦衣衛指揮使"] },
+      { name: "後宮", roles: ["失寵廢妃", "太醫", "大太監", "送膳小宮女", "和親公主", "貴妃"] },
+      { name: "王府", roles: ["親王", "王妃", "門客", "世子", "郡主", "首席幕僚"] },
+      { name: "衙門", roles: ["欽差", "知府", "衙役", "師爺", "臬台", "孤女"] },
+      { name: "皇陵地宮", roles: ["督造大臣", "監工司空", "機關師", "陶工", "刑徒", "方士"] },
+      { name: "鏢局", roles: ["總鏢頭", "趟子手", "神秘女俠", "朝廷密探", "押鏢富商", "馬夫"] },
+      { name: "義莊", roles: ["趕屍人", "仵作", "道士", "捕快", "乞丐", "亡者遺孀"] },
+      { name: "酒樓", roles: ["老闆娘", "琵琶女", "伙計", "主廚", "糧商", "酒客"] },
+      { name: "戲園", roles: ["梨園狀元", "班主", "正生", "淨角", "武旦", "園主人"] },
+      { name: "賭場", roles: ["慈善家", "富家千金", "二把手", "高級督察", "見習督察", "荷官"] },
+      { name: "跑馬場", roles: ["王牌騎師", "名媛", "洋人貴賓", "馴馬師", "小混混", "賭徒"] },
+      { name: "夜總會", roles: ["經理", "領班", "廚師", "酒客", "歌星", "高等密探"] },
+      { name: "當鋪", roles: ["掌櫃", "落難千金", "古董倒爺", "帳房", "賭徒", "洋行買辦"] },
+      { name: "報社", roles: ["主編", "編輯", "記者", "實習生", "校對員", "線人"] },
+      { name: "極地觀測站", roles: ["攝影師", "馴獸師", "科研人員", "軍人", "醫生", "探險家"] },
+      // 右欄（西方／現代／海空與極端環境）
+      { name: "古堡莊園", roles: ["伯爵", "少爺", "家族律師", "女僕", "家庭醫生", "私生子"] },
+      { name: "馬戲團", roles: ["駝背人", "飛人", "馴獸師", "魔術師", "袖珍少女", "雜技師"] },
+      { name: "旅館", roles: ["老闆娘", "日本貴客", "廚娘", "鍋爐工人", "軍醫", "馬車夫"] },
+      { name: "餐廳", roles: ["服務員", "店長", "送餐員", "採購員", "黑暗料理廚師", "收銀員"] },
+      { name: "學校", roles: ["校長", "物理系教授", "文學系學生", "密碼學教授", "密碼學學生", "軍閥子弟"] },
+      { name: "警察局", roles: ["警察", "緝毒警", "臥底", "毒梟", "傳奇學長", "局長"] },
+      { name: "消防局", roles: ["實習隊員", "指揮員", "醫療員", "消防員", "中隊長", "大隊長"] },
+      { name: "醫院", roles: ["39號病人", "13號病人", "外科醫生", "見習護士", "藥劑師", "藥材公司老闆"] },
+      { name: "碼頭", roles: ["碼頭工頭", "碼頭工人", "巡警", "小混混", "馬車夫", "稽查員"] },
+      { name: "火車", roles: ["廚娘", "大佐", "學生代表", "安保隊長", "軍閥", "大學教授"] },
+      { name: "遠洋遊輪", roles: ["船長", "考古學教授", "教授助手", "木材商人", "少年水手", "南美少女"] },
+      { name: "潛水艇", roles: ["工程師", "船長", "電工", "機械師", "潛水員", "日本貴賓"] },
+      { name: "海盜船", roles: ["人族船長", "半翼人族大副", "地精族清潔工", "人族水手", "人族動物學家", "精靈族獅鷲管理員"] },
+      { name: "雪山", roles: ["軍醫", "戰士", "政委", "藏民", "技術員", "後勤"] },
+      { name: "太空站", roles: ["駕駛員", "船醫", "大使", "人權活動領袖", "船長", "機器人"] }
+    ];
+
+    const PEER_PREFIX = "spyfall-larp-tw-";
+
+    // 狀態變數
+    let peer = null;
+    let isHost = false;
+    let roomCode = "";
+    let myName = "";
+    let myId = "";
+
+    // 房主專用
+    let hostConns = {}; // peerId -> DataConnection
+    let players = [];   // [{ id, name, isHost }]
+    let currentGame = null; // { location, assignments: [{id, name, isSpy, role}], timeLeft, paused }
+    let timerInterval = null;
+
+    // 玩家端專用
+    let hostConn = null;
+    let roleVisible = true;
+    let crossedSet = new Set();
+
+    // DOM 工具
+    const $ = (id) => document.getElementById(id);
+    const views = ["home", "lobby", "game", "result"];
+    function showView(name) {
+      views.forEach(v => $("view-" + v).classList.toggle("hidden", v !== name));
+    }
+    function setStatus(id, msg, isErr = false) {
+      const el = $(id);
+      el.textContent = msg;
+      el.classList.toggle("err", isErr);
+    }
+
+    function genCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    // 音效提醒
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 0.25, 0.5].forEach(offset => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = 880;
+          gain.gain.value = 0.15;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset);
+          osc.stop(ctx.currentTime + offset + 0.18);
+        });
+      } catch (e) {}
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // ===== 房主邏輯 =====
+    $("btn-create").addEventListener("click", () => {
+      const name = $("inp-name").value.trim();
+      if (!name) return setStatus("home-status", "請先輸入你的暱稱", true);
+      myName = name;
+      isHost = true;
+      roomCode = genCode();
+      setStatus("home-status", "正在建立房間…");
+
+      peer = new Peer(PEER_PREFIX + roomCode);
+      peer.on("open", (id) => {
+        myId = id;
+        players = [{ id: myId, name: myName, isHost: true }];
+        $("lobby-code").textContent = roomCode;
+        $("host-controls").classList.remove("hidden");
+        $("guest-wait").classList.add("hidden");
+        renderPlayers();
+        showView("lobby");
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("data", (data) => handleHostReceive(conn, data));
+        conn.on("close", () => {
+          delete hostConns[conn.peer];
+          players = players.filter(p => p.id !== conn.peer);
+          broadcast({ type: "players", players });
+          renderPlayers();
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          setStatus("home-status", "房號碰撞，請再按一次建立房間", true);
+        } else {
+          setStatus("home-status", "連線發生錯誤：" + err.type, true);
+        }
+      });
+    });
+
+    function handleHostReceive(conn, data) {
+      if (data.type === "join") {
+        hostConns[conn.peer] = conn;
+        if (!players.some(p => p.id === conn.peer)) {
+          players.push({ id: conn.peer, name: data.name, isHost: false });
+        }
+        broadcast({ type: "players", players });
+        renderPlayers();
+      }
+    }
+
+    function broadcast(msg) {
+      Object.values(hostConns).forEach(conn => {
+        if (conn.open) conn.send(msg);
+      });
+    }
+
+    $("btn-start").addEventListener("click", () => {
+      if (players.length < 3) {
+        return setStatus("lobby-status", "建議至少 3 位玩家再開始遊戲喔！", true);
+      }
+      setStatus("lobby-status", "");
+
+      const duration = parseInt($("sel-time").value, 10);
+      const spyCount = Math.min(parseInt($("sel-spies").value, 10), Math.max(1, players.length - 2));
+
+      // 隨機選地點
+      const loc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+      const shuffledPlayers = shuffle(players);
+      const spyIds = new Set(shuffledPlayers.slice(0, spyCount).map(p => p.id));
+
+      // 分配角色（避免重複，超過 6 人則循環使用）
+      let rolePool = shuffle(loc.roles);
+      let rIdx = 0;
+
+      const assignments = players.map(p => {
+        if (spyIds.has(p.id)) {
+          return { id: p.id, name: p.name, isSpy: true, role: "找出真正地點，別被發現！" };
+        }
+        if (rIdx >= rolePool.length) {
+          rolePool = shuffle(loc.roles);
+          rIdx = 0;
+        }
+        return { id: p.id, name: p.name, isSpy: false, role: rolePool[rIdx++] };
+      });
+
+      currentGame = {
+        location: loc.name,
+        assignments,
+        timeLeft: duration,
+        paused: false
+      };
+
+      // 個別私訊發牌（確保玩家端只收到自己的身份，防作弊）
+      assignments.forEach(a => {
+        const payload = {
+          type: "start",
+          timeLeft: duration,
+          isSpy: a.isSpy,
+          location: a.isSpy ? null : loc.name,
+          role: a.role
+        };
+        if (a.id === myId) {
+          enterGame(payload);
+        } else if (hostConns[a.id] && hostConns[a.id].open) {
+          hostConns[a.id].send(payload);
+        }
+      });
+
+      startHostTimer();
+    });
+
+    function startHostTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!currentGame || currentGame.paused) return;
+        currentGame.timeLeft--;
+        updateTimerUI(currentGame.timeLeft);
+        broadcast({ type: "tick", timeLeft: currentGame.timeLeft });
+        if (currentGame.timeLeft <= 0) {
+          clearInterval(timerInterval);
+          playBeep();
+          broadcast({ type: "timeup" });
+        }
+      }, 1000);
+    }
+
+    $("btn-pause").addEventListener("click", () => {
+      if (!currentGame) return;
+      currentGame.paused = !currentGame.paused;
+      $("btn-pause").textContent = currentGame.paused ? "繼續計時" : "暫停計時";
+    });
+
+    $("btn-reveal").addEventListener("click", () => {
+      if (!currentGame) return;
+      clearInterval(timerInterval);
+      const msg = {
+        type: "reveal",
+        location: currentGame.location,
+        assignments: currentGame.assignments
+      };
+      broadcast(msg);
+      enterResult(msg);
+    });
+
+    $("btn-next-round").addEventListener("click", () => {
+      currentGame = null;
+      clearInterval(timerInterval);
+      broadcast({ type: "backToLobby" });
+      showView("lobby");
+    });
+
+    // ===== 玩家端邏輯 =====
+    $("btn-join").addEventListener("click", () => {
+      const name = $("inp-name").value.trim();
+      const code = $("inp-code").value.trim().toUpperCase();
+      if (!name) return setStatus("home-status", "請先輸入你的暱稱", true);
+      if (code.length !== 4) return setStatus("home-status", "請輸入完整的 4 碼房號", true);
+
+      myName = name;
+      isHost = false;
+      roomCode = code;
+      setStatus("home-status", "正在連線到房間 " + code + "…");
+
+      peer = new Peer();
+      peer.on("open", (id) => {
+        myId = id;
+        hostConn = peer.connect(PEER_PREFIX + roomCode);
+        hostConn.on("open", () => {
+          hostConn.send({ type: "join", name: myName });
+          $("lobby-code").textContent = roomCode;
+          $("host-controls").classList.add("hidden");
+          $("guest-wait").classList.remove("hidden");
+          showView("lobby");
+        });
+        hostConn.on("data", handleGuestReceive);
+        hostConn.on("close", () => {
+          alert("與房主的連線已中斷，請重新加入。");
+          location.reload();
+        });
+      });
+
+      peer.on("error", () => {
+        setStatus("home-status", "找不到該房間，請確認房號是否正確", true);
+      });
+    });
+
+    function handleGuestReceive(data) {
+      if (data.type === "players") {
+        players = data.players;
+        renderPlayers();
+      } else if (data.type === "start") {
+        enterGame(data);
+      } else if (data.type === "tick") {
+        updateTimerUI(data.timeLeft);
+      } else if (data.type === "timeup") {
+        playBeep();
+      } else if (data.type === "reveal") {
+        enterResult(data);
+      } else if (data.type === "backToLobby") {
+        showView("lobby");
+      }
+    }
+
+    // ===== 共用介面渲染 =====
+    function renderPlayers() {
+      $("player-count").textContent = players.length;
+      const list = $("player-list");
+      list.innerHTML = "";
+      players.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "player-item";
+        div.innerHTML = `<span>${escapeHtml(p.name)}</span>${p.isHost ? '<span class="tag">房主</span>' : ""}`;
+        list.appendChild(div);
+      });
+    }
+
+    function enterGame(data) {
+      roleVisible = true;
+      crossedSet.clear();
+      $("role-card").classList.remove("hidden");
+      $("role-card").classList.toggle("spy", data.isSpy);
+
+      if (data.isSpy) {
+        $("role-label-top").textContent = "你的陣營";
+        $("role-location").textContent = "間諜";
+        $("role-name").textContent = data.role;
+      } else {
+        $("role-label-top").textContent = "你的地點";
+        $("role-location").textContent = data.location;
+        $("role-name").textContent = "身份：" + data.role;
+      }
+
+      $("game-host-controls").classList.toggle("hidden", !isHost);
+      $("btn-pause").textContent = "暫停計時";
+      updateTimerUI(data.timeLeft);
+      renderLocationGrid();
+      showView("game");
+    }
+
+    function updateTimerUI(sec) {
+      const el = $("timer");
+      el.textContent = formatTime(sec);
+      el.classList.toggle("urgent", sec <= 60);
+    }
+
+    function renderLocationGrid() {
+      const grid = $("loc-grid");
+      grid.innerHTML = "";
+      LOCATIONS.forEach(loc => {
+        const chip = document.createElement("div");
+        chip.className = "loc-chip" + (crossedSet.has(loc.name) ? " crossed" : "");
+        chip.textContent = loc.name;
+        chip.addEventListener("click", () => {
+          if (crossedSet.has(loc.name)) crossedSet.delete(loc.name);
+          else crossedSet.add(loc.name);
+          chip.classList.toggle("crossed");
+        });
+        grid.appendChild(chip);
+      });
+    }
+
+    function enterResult(data) {
+      $("res-location").textContent = data.location;
+      const box = $("reveal-list");
+      box.innerHTML = "";
+      data.assignments.forEach(a => {
+        const row = document.createElement("div");
+        row.className = "reveal-row";
+        row.innerHTML = `
+          <span>${escapeHtml(a.name)}</span>
+          <span class="${a.isSpy ? "spy-text" : ""}">${a.isSpy ? "間諜" : escapeHtml(a.role)}</span>
+        `;
+        box.appendChild(row);
+      });
+      $("result-host-controls").classList.toggle("hidden", !isHost);
+      $("result-guest-wait").classList.toggle("hidden", isHost);
+      showView("result");
+    }
+
+    $("btn-toggle-role").addEventListener("click", () => {
+      roleVisible = !roleVisible;
+      $("role-card").classList.toggle("hidden", !roleVisible);
+    });
+
+    $("btn-clear-notes").addEventListener("click", () => {
+      crossedSet.clear();
+      renderLocationGrid();
+    });
+
+    $("btn-copy-link").addEventListener("click", () => {
+      navigator.clipboard?.writeText(roomCode).then(() => {
+        $("btn-copy-link").textContent = "已複製";
+        setTimeout(() => $("btn-copy-link").textContent = "複製房號", 1500);
+      });
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+  </script>
+</body>
+</html>
