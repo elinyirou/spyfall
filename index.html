@@ -423,7 +423,7 @@
         <div id="game-notice" class="status-msg" style="margin-top:2px;"></div>
       </div>
 
-      <!-- 房主控場按鈕（方案 B：暫停計時 & 結束並回大廳） -->
+     <!-- 房主控場按鈕 -->
       <div id="game-host-controls" class="hidden" style="margin-top:8px;">
         <div class="row">
           <button id="btn-pause" class="btn btn-secondary btn-small">暫停計時</button>
@@ -555,6 +555,7 @@
     let timerInterval = null;
 
     // 投票狀態（雙方同步）
+    // activeVote = { mode: 'mid'|'final', accuserId, accuserName, targetId, targetName, orderIndex, votes: { [playerId]: 'yes'|'no' }, eligibleIds: [] }
     let activeVote = null;
 
     // 玩家端狀態
@@ -747,7 +748,7 @@
       $("btn-pause").textContent = currentGame.paused ? "繼續計時" : "暫停計時";
     });
 
-    $("btn-force-lobby").addEventListener("click", () => {
+   $("btn-force-lobby").addEventListener("click", () => {
       if (!currentGame) return;
       if (!confirm("確定要強制結束本局並讓所有人回到大廳嗎？")) return;
       currentGame = null;
@@ -786,6 +787,7 @@
     function hostStartFinalVote(orderIndex) {
       if (!currentGame || currentGame.ended) return;
       if (orderIndex >= currentGame.finalOrder.length) {
+        // 全部輪完都沒翻牌 → 間諜勝利
         hostFinishGame("spy", "依序投票已全部結束，間諜成功逃過指認！");
         return;
       }
@@ -819,6 +821,7 @@
 
       activeVote.votes[voterId] = vote;
 
+      // 只要有人反對，立刻判定本次投票未通過
       if (vote === "no") {
         const failedVote = activeVote;
         if (failedVote.mode === "mid") {
@@ -827,6 +830,7 @@
           broadcast({ type: "voteCancelled", notice });
           onVoteCancelled(notice);
         } else {
+          // final 模式：被跳過的人若是間諜，依規則直接判定間諜獲勝
           const targetAssign = currentGame.assignments.find(a => a.id === failedVote.targetId);
           if (targetAssign && targetAssign.isSpy) {
             hostFinishGame("spy", `間諜「${failedVote.targetName}」在依序投票中被跳過，間諜獲勝！`);
@@ -837,6 +841,7 @@
         return;
       }
 
+      // 檢查是否所有有投票權的玩家都已同意
       const allYes = activeVote.eligibleIds.every(id => activeVote.votes[id] === "yes");
       if (allYes) {
         const targetAssign = currentGame.assignments.find(a => a.id === activeVote.targetId);
@@ -852,6 +857,7 @@
 
     function hostHandleSpyGuess(guesserId, guessedLocation) {
       if (!currentGame || currentGame.ended) return;
+      // 指認投票進行中不允許亮牌猜地點
       if (activeVote) return;
       const guesser = currentGame.assignments.find(a => a.id === guesserId);
       if (!guesser || !guesser.isSpy) return;
